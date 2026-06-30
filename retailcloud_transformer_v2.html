@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>retailcloud Transformer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#f5f5f3;--surface:#fff;--border:#e0dfd9;--border-strong:#b0afa8;
+  --text:#1a1a18;--muted:#666;--hint:#999;
+  --blue:#0c5fb5;--blue-bg:#e8f1fb;--blue-border:#b5d0f0;
+  --green:#1a6b2a;--green-bg:#e6f4ea;--green-border:#a8d9b0;
+  --amber:#7a4a00;--amber-bg:#fff3e0;--amber-border:#ffc96b;
+  --red:#8b1a1a;--red-bg:#fdecea;--red-border:#f5b8b8;
+  --radius:10px;--radius-lg:14px;
+}
+html,body{height:100%;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:16px;}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.logo{font-size:15px;font-weight:700;letter-spacing:-0.01em;}
+.logo span{color:var(--muted);font-weight:400;}
+.version{font-size:11px;color:var(--hint);background:var(--bg);padding:3px 8px;border-radius:99px;border:1px solid var(--border);}
+main{max-width:640px;margin:0 auto;padding:16px;}
+.step{margin-bottom:20px;}
+.step-header{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--blue-border);}
+.step-num.done{background:var(--green-bg);color:var(--green);border-color:var(--green-border);}
+.step-num.done::after{content:'✓';}
+.step-num.done .n{display:none;}
+.step-title{font-size:15px;font-weight:600;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:4px;}
+
+/* Client cards */
+.client-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.client-card{border:1.5px solid var(--border);border-radius:var(--radius-lg);padding:14px;cursor:pointer;background:var(--bg);-webkit-user-select:none;user-select:none;transition:all 0.15s;min-height:80px;}
+.client-card:active{transform:scale(0.98);}
+.client-card.selected{border-color:var(--blue);background:var(--blue-bg);}
+.client-card .cn{font-size:14px;font-weight:700;}
+.client-card .cd{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5;}
+.client-card.selected .cn{color:var(--blue);}
+
+/* File upload — big tap target for mobile */
+.upload-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:110px;border:2px dashed var(--border-strong);border-radius:var(--radius-lg);background:var(--bg);cursor:pointer;-webkit-user-select:none;user-select:none;padding:20px;transition:all 0.15s;position:relative;}
+.upload-btn:active{background:#ececec;}
+.upload-btn input[type=file]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px;}
+.upload-icon{font-size:32px;line-height:1;}
+.upload-title{font-size:15px;font-weight:600;color:var(--text);}
+.upload-sub{font-size:12px;color:var(--muted);text-align:center;}
+
+.file-ok{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:var(--radius);}
+.file-ok-icon{font-size:20px;flex-shrink:0;}
+.file-ok-name{font-size:14px;font-weight:600;color:var(--green);}
+.file-ok-meta{font-size:12px;color:var(--green);opacity:0.85;margin-top:2px;}
+.file-err{padding:12px 14px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--radius);font-size:13px;color:var(--red);}
+
+.banner{padding:12px 14px;background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:var(--radius);font-size:13px;color:var(--blue);line-height:1.6;margin-bottom:12px;}
+.banner ul{margin:6px 0 0 16px;}
+.banner li{margin-bottom:3px;}
+
+.sec-lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:10px;}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-bottom:12px;color:var(--muted);}
+.legend-item{display:flex;align-items:center;gap:5px;}
+.dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.tags{display:flex;flex-wrap:wrap;gap:6px;}
+.tag{display:inline-flex;align-items:center;font-size:12px;padding:6px 12px;border-radius:99px;cursor:pointer;border:1px solid var(--border-strong);background:var(--bg);color:var(--muted);-webkit-user-select:none;user-select:none;transition:all 0.1s;min-height:34px;}
+.tag:active{opacity:0.7;}
+.tag.sp{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border);}
+.tag.lz{background:var(--blue-bg);color:var(--blue);border-color:var(--blue-border);}
+.tag.both{background:var(--red-bg);color:var(--red);border-color:var(--red-border);}
+.tag-hint{font-size:11px;color:var(--hint);margin-top:8px;line-height:1.6;}
+
+.progress-bar{height:6px;border-radius:3px;background:var(--border);margin:10px 0;overflow:hidden;}
+.progress-fill{height:100%;background:var(--blue);border-radius:3px;transition:width 0.4s;}
+.map-status{font-size:13px;color:var(--muted);margin-top:2px;}
+
+.mapping-list{margin-top:14px;}
+.mapping-row{display:grid;grid-template-columns:1fr 20px 1fr 80px;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.mapping-row:last-child{border-bottom:none;}
+.col-src{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.col-arr{text-align:center;color:var(--hint);}
+.col-tgt{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.badge{font-size:10px;padding:3px 8px;border-radius:99px;white-space:nowrap;font-weight:600;}
+.b-mapped{background:var(--green-bg);color:var(--green);}
+.b-skip{background:var(--bg);color:var(--hint);border:1px solid var(--border);}
+
+.alert{padding:11px 14px;border-radius:var(--radius);font-size:13px;margin-bottom:10px;line-height:1.5;}
+.alert-info{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border);}
+.alert-danger{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);}
+
+.preview-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);-webkit-overflow-scrolling:touch;}
+.preview-table{width:100%;border-collapse:collapse;font-size:11px;font-family:'SF Mono',Menlo,monospace;}
+.preview-table th{padding:8px 10px;background:var(--bg);color:var(--muted);font-weight:700;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;}
+.preview-table td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;}
+.preview-table tr:last-child td{border-bottom:none;}
+
+/* Filename input */
+.fname-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.fname-input{flex:1;font-size:15px;padding:10px 14px;border:1.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);outline:none;-webkit-appearance:none;appearance:none;}
+.fname-input:focus{border-color:var(--blue);}
+.fname-ext{font-size:14px;color:var(--muted);white-space:nowrap;}
+
+/* Buttons — big tap targets */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:600;padding:13px 22px;border-radius:var(--radius);border:1.5px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;-webkit-user-select:none;user-select:none;transition:all 0.15s;min-height:48px;-webkit-appearance:none;appearance:none;}
+.btn:active{opacity:0.75;transform:scale(0.98);}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue);}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;}
+
+.excluded-list{font-size:12px;color:var(--red);font-family:monospace;margin-top:8px;max-height:100px;overflow-y:auto;line-height:1.8;}
+footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--hint);border-top:1px solid var(--border);margin-top:24px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">retailcloud <span>/ Transformer</span></div>
+  <div class="version">v2.0</div>
+</header>
+
+<main>
+
+<div class="step">
+  <div class="step-header"><div class="step-num" id="n1"><span class="n">1</span></div><span class="step-title">Select client</span></div>
+  <div class="card">
+    <div class="client-grid">
+      <div class="client-card" onclick="selectClient('pga',this)">
+        <div class="cn">PGA Tour</div>
+        <div class="cd">Full SOP rules — mapping, department logic, data cleanup</div>
+      </div>
+      <div class="client-card" onclick="selectClient('other',this)">
+        <div class="cn">Other</div>
+        <div class="cd">AI maps columns — upload source + target template</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="step" id="step2" style="display:none">
+  <div class="step-header"><div class="step-num" id="n2"><span class="n">2</span></div><span class="step-title">Upload source file</span></div>
+  <div id="src-area">
+    <label class="upload-btn">
+      <input type="file" id="src-input" accept=".csv,.txt,.xlsx,.xls,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onchange="handleSrc(this)">
+      <div class="upload-icon">📂</div>
+      <div class="upload-title">Tap to choose file</div>
+      <div class="upload-sub">CSV · TXT · Excel (.xlsx / .xls)</div>
+    </label>
+  </div>
+</div>
+
+<div class="step" id="step-tpl" style="display:none">
+  <div class="step-header"><div class="step-num" id="n-tpl"><span class="n">—</span></div><span class="step-title">Upload target template</span></div>
+  <div id="tpl-area">
+    <label class="upload-btn">
+      <input type="file" id="tpl-input" accept=".csv,.txt,text/plain,text/csv" onchange="handleTpl(this)">
+      <div class="upload-icon">🎯</div>
+      <div class="upload-title">Tap to choose template</div>
+      <div class="upload-sub">CSV with target column headers</div>
+    </label>
+  </div>
+</div>
+
+<div class="step" id="step3" style="display:none">
+  <div class="step-header"><div class="step-num" id="n3"><span class="n">3</span></div><span class="step-title">Cleaning rules</span></div>
+  <div class="card">
+    <div id="rules-banner"></div>
+    <div class="sec-lbl">Tap columns to toggle rules</div>
+    <div class="legend">
+      <div class="legend-item"><div class="dot" style="background:#b36200"></div>Special chars</div>
+      <div class="legend-item"><div class="dot" style="background:#0c5fb5"></div>Leading zeros</div>
+      <div class="legend-item"><div class="dot" style="background:#8b1a1a"></div>Both</div>
+    </div>
+    <div class="tags" id="col-tags"></div>
+    <div class="tag-hint">Tap once = special chars · twice = leading zeros · three times = both · four times = clear</div>
+  </div>
+</div>
+
+<div class="step" id="step4" style="display:none">
+  <div class="step-header"><div class="step-num" id="n4"><span class="n">4</span></div><span class="step-title">Column mapping</span></div>
+  <div class="card">
+    <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+    <div class="map-status" id="map-status">Mapping columns...</div>
+    <div class="mapping-list" id="mapping-list" style="display:none"></div>
+  </div>
+</div>
+
+<div class="step" id="step5" style="display:none">
+  <div class="step-header"><div class="step-num" id="n5"><span class="n">5</span></div><span class="step-title">Preview & download</span></div>
+  <div class="card">
+    <div id="preview-warnings"></div>
+
+    <div class="sec-lbl" style="margin-bottom:8px">Columns to include</div>
+    <div style="font-size:11px;color:var(--hint);margin-bottom:10px;">Empty columns are deselected automatically — tap to toggle any column on/off</div>
+    <div class="tags" id="col-select-tags" style="margin-bottom:16px"></div>
+
+    <div class="sec-lbl" style="margin-bottom:10px">Preview — first 5 rows</div>
+    <div class="preview-wrap" style="margin-bottom:16px"><div id="preview-wrap"></div></div>
+
+    <div class="sec-lbl">File name</div>
+    <div class="fname-row">
+      <input class="fname-input" type="text" id="filename-input" placeholder="e.g. TGL_HATS_transformed" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <span class="fname-ext">.csv</span>
+    </div>
+
+    <div class="btn-row" style="margin-bottom:16px">
+      <button class="btn btn-primary" onclick="downloadCSV()">⬇ Download CSV</button>
+      <button class="btn" onclick="location.reload()">↺ Start over</button>
+    </div>
+
+    <div id="excluded-section" style="display:none">
+      <div class="sec-lbl">Excluded — missing Item ID</div>
+      <div class="excluded-list" id="excluded-list"></div>
+    </div>
+  </div>
+</div>
+
+<div class="step" id="step6" style="display:none">
+  <div class="step-header"><div class="step-num" id="n6"><span class="n">6</span></div><span class="step-title">Inventory adjustment file</span></div>
+  <div class="card">
+
+    <div class="sec-lbl">Mode</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+      <div class="client-card selected" id="mode-initial" onclick="setInvMode('initial',this)">
+        <div class="cn">Initial upload</div>
+        <div class="cd">First time — use full PGA qty as-is</div>
+      </div>
+      <div class="client-card" id="mode-delta" onclick="setInvMode('delta',this)">
+        <div class="cn">Delta update</div>
+        <div class="cd">Mid-tournament — upload RC balance report to calculate differences</div>
+      </div>
+    </div>
+
+    <div id="rc-upload-section" style="display:none;margin-bottom:16px;">
+      <div class="sec-lbl">retailcloud inventory balance report</div>
+      <div style="font-size:11px;color:var(--hint);margin-bottom:8px;">Export the current inventory balance from retailcloud (Excel .xlsx)</div>
+      <div id="rc-area">
+        <label class="upload-btn" style="min-height:80px;">
+          <input type="file" id="rc-input" accept=".xlsx,.xls,.csv" onchange="handleRC(this)">
+          <div class="upload-icon" style="font-size:24px;">📊</div>
+          <div class="upload-title" style="font-size:14px;">Tap to upload RC balance report</div>
+          <div class="upload-sub">Excel (.xlsx) · CSV</div>
+        </label>
+      </div>
+      <div id="rc-summary" style="margin-top:10px;display:none"></div>
+    </div>
+
+    <div class="sec-lbl">Source ID (Store ID in retailcloud)</div>
+    <div style="font-size:11px;color:var(--hint);margin-bottom:10px;">Enter the retailcloud store ID this inventory is being uploaded to</div>
+    <div class="fname-row">
+      <input class="fname-input" type="text" id="source-id-input" placeholder="e.g. 1" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="renderInvPreview()">
+    </div>
+
+    <div class="sec-lbl" style="margin-top:16px;margin-bottom:10px">Preview — first 5 rows</div>
+    <div class="preview-wrap" style="margin-bottom:10px"><div id="inv-preview-wrap"></div></div>
+    <div id="inv-flags" style="margin-bottom:16px;display:none"></div>
+
+    <div class="sec-lbl">File name</div>
+    <div class="fname-row">
+      <input class="fname-input" type="text" id="inv-filename-input" placeholder="e.g. TGL_HATS_inventory_adjustment" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <span class="fname-ext">.csv</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="downloadInventoryCSV()">⬇ Download Inventory CSV</button>
+    </div>
+  </div>
+</div>
+
+<div class="step" id="step7" style="display:none">
+  <div class="step-header"><div class="step-num" id="n7"><span class="n">7</span></div><span class="step-title">Vendor file</span></div>
+  <div class="card">
+    <div class="banner">Unique vendors extracted from Default Supplier — deduplicated and ready to import into retailcloud.</div>
+
+    <div class="sec-lbl" style="margin-bottom:10px">Preview — all vendors</div>
+    <div class="preview-wrap" style="margin-bottom:16px"><div id="vendor-preview-wrap"></div></div>
+
+    <div class="sec-lbl">File name</div>
+    <div class="fname-row">
+      <input class="fname-input" type="text" id="vendor-filename-input" placeholder="e.g. TGL_HATS_vendors" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <span class="fname-ext">.csv</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="downloadVendorCSV()">⬇ Download Vendor CSV</button>
+    </div>
+  </div>
+</div>
+
+</main>
+<footer>retailcloud Data Transformation Tool · PGA Tour v1.0</footer>
+
+<script>
+const TARGET_HEADERS=["Item ID","UPC","Item Name","Cost Price","Selling Price","Department Name","Category Name","Sub Category Name","Size Name","Brand Name","Season Name","Color Name","Style Name","Item Type ID","Item Type","Status","Tax Name","Vendor Code","Vendor Name","Discount Name","Master SKU","Tax Inclusive","Serialization Level","Royalty Level","Ecommerce Name","Product ID","Consignment Flag","Licensee Flag","Ecommerce Enabled Flag","Course Name","Is Expiry Item","Item Alias","SKU Type ID","SKU Type","Image URL","Fee Name","Tags","Meta Data","Enhanced Description","Minimum Order Level","Maximum Order Level","Reorder Level","Reorder Quantity","Team","Player","Collection","Play Off","Outerwear Style","Product Name","Venue Name","UOM","Enable Auto Replenishment","Reporting Mode","No Discount Flag","Team(New)","Artist ID","Additional UPCs","Printer Category","MerchandiseType"];
+
+const PGA_MAPPING={
+  "Inventory SKU's #":"Item ID","Description":"Item Name",
+  "UPC/EAN Code":"UPC","UPC/EAN":"UPC",
+  "Category":"Category Name",
+  "Size Code":"Size Name",
+  "Cost Price":"Cost Price","Retail Price":"Selling Price",
+  "Vintage Code":"Season Name","Vintage":"Season Name",
+  "Gender Code":"Sub Category Name",
+  "Misc Code":"Brand Name",
+  "Default Supplier":"Vendor Code",
+  "Default Prod ID":"Style Name",
+  "Color Code":"Color Name"
+};
+const PGA_DELETE=["Value on Hand","Date Created","Qty on Hand","Style Code"];
+const PGA_SPECIAL_CHAR=["Description","Size Code","Default Prod ID"];
+const PGA_PERIOD_REPLACE=["Default Prod ID","Description","Size Code"];
+const DEPT_MAP={"APPMEN":"APPAREL","APPLAD":"APPAREL","APPCHL":"APPAREL","SPEC":"SPECIALTY","HDWEAR":"HEADWEAR","GOLF BALL":"GOLF BALL"};
+
+let selectedClient=null,srcHeaders=[],srcRows=[],tplHeaders=[],colRules={},mappings=[],finalRows=[],excludedRows=[],activeHeaders=[];
+
+const $=id=>document.getElementById(id);
+const show=id=>$(id).style.display='';
+const hide=id=>$(id).style.display='none';
+
+function selectClient(c,el){
+  document.querySelectorAll('.client-card').forEach(x=>x.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedClient=c;
+  $('n1').classList.add('done');
+  if(c==='pga'){tplHeaders=TARGET_HEADERS;hide('step-tpl');}
+  else show('step-tpl');
+  show('step2');
+}
+
+function parseCSVLine(line){
+  const r=[];let cur='',inQ=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}
+    else if(c===','&&!inQ){r.push(cur.trim());cur='';}
+    else cur+=c;
+  }
+  r.push(cur.trim());return r;
+}
+
+function parseCSV(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  return{headers:parseCSVLine(lines[0]),rows:lines.slice(1).map(l=>parseCSVLine(l)).filter(r=>r.some(c=>c))};
+}
+
+function parseTXT(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  let hi=-1;
+  for(let i=0;i<Math.min(6,lines.length);i++){if(lines[i].includes('\t')){hi=i;break;}}
+  if(hi===-1)return parseCSV(text);
+  const r1=lines[hi].split('\t').map(h=>h.trim());
+  const r2=lines[hi+1]?lines[hi+1].split('\t').map(h=>h.trim()):[];
+  const isHdr2=r2.some(h=>h)&&isNaN(Number((r2.find(h=>h)||'').replace(/[^0-9]/g,'')||'x'));
+  let rawHeaders,ds;
+  if(isHdr2){
+    rawHeaders=r1.map((h,i)=>{const h2=(r2[i]||'').trim();return h&&h2?h+' '+h2:h||h2;}).map(h=>h.trim());
+    ds=hi+2;
+  } else {
+    rawHeaders=r1.map(h=>h.trim());ds=hi+1;
+  }
+  // Parse all data rows using the FULL positional header list (including blanks) so indices stay aligned
+  const allRows=lines.slice(ds).map(l=>{
+    const p=l.split('\t');
+    return rawHeaders.map((_,i)=>(p[i]||'').trim());
+  }).filter(r=>r.some(c=>c)&&!(r[0]||'').includes('lines printed'));
+  // Now drop columns whose header name is blank — but keep data positionally correct first
+  const keepIdx=rawHeaders.map((h,i)=>h?i:-1).filter(i=>i>=0);
+  const headers=keepIdx.map(i=>rawHeaders[i]);
+  const rows=allRows.map(r=>keepIdx.map(i=>r[i]));
+  return{headers,rows};
+}
+
+async function parseExcel(buf){
+  const wb=XLSX.read(buf,{type:'array',cellText:true,cellDates:true});
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const dataRaw=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+  const dataNum=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});
+  if(!dataRaw.length)return{headers:[],rows:[]};
+  const r1=dataRaw[0].map(h=>String(h||'').trim());
+  const r2=dataRaw[1]?dataRaw[1].map(h=>String(h||'').trim()):[];
+  const r1Blanks=r1.filter(h=>!h).length;
+  const r2HasText=r2.some(h=>h&&isNaN(Number(h)));
+  const isTwoRow=r1Blanks>0&&r2HasText;
+  let rawHeaders,ds;
+  if(isTwoRow){
+    rawHeaders=r1.map((h,i)=>{const h2=r2[i]||'';return h&&h2?h+' '+h2:h||h2;}).map(h=>h.trim());
+    ds=2;
+  } else {rawHeaders=r1;ds=1;}
+  const allRows=dataRaw.slice(ds).map((r,ri)=>rawHeaders.map((_,i)=>{
+    const raw=dataNum[ds+ri]?dataNum[ds+ri][i]:'';
+    const txt=String(r[i]||'').trim();
+    if(typeof raw==='number'&&Math.abs(raw)>1e10)return String(Math.round(raw));
+    return txt;
+  })).filter(r=>r.some(c=>c));
+  // Drop blank-named columns while keeping data positionally aligned
+  const keepIdx=rawHeaders.map((h,i)=>h?i:-1).filter(i=>i>=0);
+  const headers=keepIdx.map(i=>rawHeaders[i]);
+  const rows=allRows.map(r=>keepIdx.map(i=>r[i]));
+  return{headers,rows};
+}
+
+async function handleSrc(input){
+  const file=input.files[0]; if(!file)return;
+  const ext=file.name.split('.').pop().toLowerCase();
+  try{
+    let parsed;
+    if(ext==='xlsx'||ext==='xls'){
+      const buf=await file.arrayBuffer();
+      parsed=await parseExcel(new Uint8Array(buf));
+    } else {
+      const text=await file.text();
+      parsed=(ext==='txt'||ext==='tsv')?parseTXT(text):parseCSV(text);
+    }
+    srcHeaders=parsed.headers; srcRows=parsed.rows;
+    $('src-area').innerHTML=`<div class="file-ok"><div class="file-ok-icon">✅</div><div><div class="file-ok-name">${file.name}</div><div class="file-ok-meta">${srcHeaders.length} columns · ${srcRows.length} rows detected</div></div></div>`;
+    $('n2').classList.add('done');
+    const inp=$('filename-input');
+    if(inp){inp.value=file.name.replace(/\.[^.]+$/,'')+'_transformed';}
+    buildColTags(); show('step3'); show('step4'); runMapping();
+  }catch(e){$('src-area').innerHTML=`<div class="file-err">❌ Error reading file: ${e.message}</div>`;}
+}
+
+async function handleTpl(input){
+  const file=input.files[0]; if(!file)return;
+  try{
+    const text=await file.text();
+    tplHeaders=parseCSV(text).headers.filter(h=>h);
+    $('tpl-area').innerHTML=`<div class="file-ok"><div class="file-ok-icon">✅</div><div><div class="file-ok-name">${file.name}</div><div class="file-ok-meta">${tplHeaders.length} target columns loaded</div></div></div>`;
+    $('n-tpl').classList.add('done');
+  }catch(e){$('tpl-area').innerHTML=`<div class="file-err">❌ Error: ${e.message}</div>`;}
+}
+
+function buildColTags(){
+  if(selectedClient==='pga'){
+    $('rules-banner').innerHTML=`<div class="banner">PGA SOP rules auto-applied:<ul><li>Special characters &amp; periods removed from Item Name, Size Name, Style Name</li><li>Department auto-assigned from Category (HDWEAR→HEADWEAR etc.)</li><li>Qty on Hand, Value on Hand, Date Created excluded</li></ul></div>`;
+  } else $('rules-banner').innerHTML='';
+  const wrap=$('col-tags'); wrap.innerHTML='';
+  srcHeaders.forEach(h=>{
+    if(selectedClient==='pga'&&PGA_DELETE.includes(h))return;
+    let r=selectedClient==='pga'&&PGA_SPECIAL_CHAR.includes(h)?1:0;
+    colRules[h]=r;
+    const t=document.createElement('span');
+    t.className='tag'+(['',' sp',' lz',' both'][r]);
+    const lbl=['','special chars','leading zeros','both'];
+    t.textContent=h+(r>0?' — '+lbl[r]:'');
+    t.onclick=()=>cycleRule(h,t);
+    wrap.appendChild(t);
+  });
+}
+
+function cycleRule(col,el){
+  colRules[col]=(colRules[col]+1)%4;
+  el.className='tag'+(['',' sp',' lz',' both'][colRules[col]]);
+  const lbl=['','special chars','leading zeros','both'];
+  el.textContent=col+(colRules[col]>0?' — '+lbl[colRules[col]]:'');
+}
+
+async function runMapping(){
+  const prog=$('prog'),status=$('map-status');
+  if(selectedClient==='pga'){
+    prog.style.width='100%'; status.textContent='PGA SOP mapping applied';
+    mappings=tplHeaders.map(t=>{
+      // Find a source column that (a) maps to this target AND (b) actually exists in the file
+      const s=Object.entries(PGA_MAPPING).find(([k,v])=>v===t&&srcHeaders.includes(k));
+      // Fallback: first match regardless (handles edge cases)
+      const fallback=Object.entries(PGA_MAPPING).find(([,v])=>v===t);
+      return{target:t,source:s?s[0]:(fallback?fallback[0]:null)};
+    });
+    $('n4').classList.add('done'); renderMappings(); buildOutput(); show('step5'); return;
+  }
+  prog.style.width='20%'; status.textContent='Sending to AI...';
+  const prompt=`Map source columns to target columns. Source: ${JSON.stringify(srcHeaders)} Target: ${JSON.stringify(tplHeaders)}. "Item ID" is mandatory. Return ONLY a JSON array: [{"target":"...","source":"... or null"}]`;
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const data=await res.json();
+    prog.style.width='100%';
+    let raw=data.content.filter(b=>b.type==='text').map(b=>b.text).join('').replace(/```json|```/g,'').trim();
+    mappings=JSON.parse(raw);
+    status.textContent=`AI mapped ${mappings.filter(m=>m.source).length} of ${tplHeaders.length} columns`;
+    $('n4').classList.add('done'); renderMappings(); buildOutput(); show('step5');
+  }catch(e){
+    prog.style.width='100%'; status.textContent='Using name-match fallback';
+    mappings=tplHeaders.map(t=>{const m=srcHeaders.find(s=>s.toLowerCase().replace(/\s/g,'')=== t.toLowerCase().replace(/\s/g,''));return{target:t,source:m||null};});
+    renderMappings(); buildOutput(); show('step5');
+  }
+}
+
+function renderMappings(){
+  const list=$('mapping-list'); list.innerHTML='';
+  const frag=document.createDocumentFragment();
+  mappings.forEach(m=>{
+    const row=document.createElement('div'); row.className='mapping-row';
+    const mand=m.target==='Item ID';
+    const badge=m.source?`<span class="badge b-mapped">${mand?'ID ✓':'mapped'}</span>`:`<span class="badge b-skip">empty</span>`;
+    row.innerHTML=`<div class="col-src">${m.source||'—'}</div><div class="col-arr">→</div><div class="col-tgt">${m.target}${mand?'*':''}</div><div>${badge}</div>`;
+    frag.appendChild(row);
+  });
+  list.appendChild(frag); list.style.display='block';
+}
+
+function formatCell(val){
+  const s=String(val).trim();
+  if(/^-?\d+\.?\d*[eE][+\-]?\d+$/.test(s)){
+    const n=parseFloat(s);
+    if(Number.isFinite(n)&&Math.abs(n)>1e10)return String(Math.round(n));
+  }
+  return s;
+}
+
+function cleanVal(val,rule,col){
+  let v=formatCell(val);
+  if(selectedClient==='pga'&&PGA_PERIOD_REPLACE.includes(col))v=v.replace(/[.\/]/g,' ').replace(/\s+/g,' ').trim();
+  if(rule===1||rule===3)v=v.replace(/[^a-zA-Z0-9\s\-_]/g,' ').replace(/\s+/g,' ').trim();
+  if(rule===2||rule===3)v=v.replace(/^0+(?=\d)/,'');
+  return v;
+}
+
+function getDept(cat){return DEPT_MAP[(cat||'').trim().toUpperCase()]||'';}
+
+let dataHeaders=[]; // all columns that have at least one non-empty value
+let inventoryRows=[]; // [{itemId, qty}] for inventory adjustment file
+
+function buildOutput(){
+  const im=mappings.find(m=>m.target==='Item ID');
+  const ii=im&&im.source?srcHeaders.indexOf(im.source):-1;
+  const cm=mappings.find(m=>m.target==='Category Name');
+  const ci=cm&&cm.source?srcHeaders.indexOf(cm.source):-1;
+  const qtyIdx=srcHeaders.indexOf('Qty on Hand');
+  finalRows=[]; excludedRows=[]; inventoryRows=[];
+  let flaggedRows=[], vendorSet=new Set(), vendorRows=[];
+  const supplierIdx=srcHeaders.indexOf('Default Supplier');
+  srcRows.forEach((row,ri)=>{
+    const id=ii>=0?(row[ii]||'').trim():'';
+    if(!id){excludedRows.push({n:ri+2,p:row.slice(0,3).join(' | '),reason:'Missing Item ID'});return;}
+    // PGA: Item ID must be exactly 6 digits
+    if(selectedClient==='pga'&&!/^\d{6}$/.test(id)){
+      flaggedRows.push({n:ri+2,id,p:row.slice(0,4).join(' | '),reason:`Item ID "${id}" is not 6 digits`});
+      return;
+    }
+    finalRows.push(tplHeaders.map(t=>{
+      if(selectedClient==='pga'&&t==='Department Name')return getDept(ci>=0?(row[ci]||''):'');
+      const m=mappings.find(mm=>mm.target===t);
+      if(!m||!m.source)return'';
+      const idx=srcHeaders.indexOf(m.source);
+      return cleanVal(idx>=0?(row[idx]||''):'',colRules[m.source]||0,m.source);
+    }));
+    if(selectedClient==='pga'&&qtyIdx>=0){
+      const qtyRaw=(row[qtyIdx]||'').trim();
+      const qtyNum=parseFloat(qtyRaw);
+      inventoryRows.push({itemId:id, qty:Number.isFinite(qtyNum)?qtyNum:0});
+    }
+    // Collect unique vendors from Default Supplier
+    if(selectedClient==='pga'&&supplierIdx>=0){
+      const vendor=(row[supplierIdx]||'').trim();
+      if(vendor&&!vendorSet.has(vendor)){ vendorSet.add(vendor); vendorRows.push(vendor); }
+    }
+  });
+  window._flaggedRows=flaggedRows;
+  window._vendorRows=vendorRows;
+  // Columns with at least one non-empty value, in template order
+  dataHeaders=tplHeaders.filter((_,ci)=>finalRows.some(r=>r[ci]&&r[ci].trim()));
+  // Default: all data columns selected/active
+  activeHeaders=[...dataHeaders];
+  renderColSelector(); renderPreview(); renderExcluded();
+  if(selectedClient==='pga'&&inventoryRows.length){
+    show('step6');
+    const invInp=$('inv-filename-input');
+    if(invInp&&!invInp.value){const srcInp=$('filename-input');invInp.value=(srcInp&&srcInp.value?srcInp.value.replace(/_transformed$/,''):'retailcloud')+'_inventory_adjustment';}
+    renderInvPreview();
+  }
+  if(selectedClient==='pga'&&(window._vendorRows||[]).length){
+    show('step7');
+    $('n7').classList.add('done');
+    const vInp=$('vendor-filename-input');
+    if(vInp&&!vInp.value){const srcInp=$('filename-input');vInp.value=(srcInp&&srcInp.value?srcInp.value.replace(/_transformed$/,''):'retailcloud')+'_vendors';}
+    renderVendorPreview();
+  }
+}
+
+function renderColSelector(){
+  const wrap=$('col-select-tags'); if(!wrap)return;
+  wrap.innerHTML='';
+  dataHeaders.forEach(h=>{
+    const t=document.createElement('span');
+    const on=activeHeaders.includes(h);
+    t.className='tag'+(on?' lz':'');
+    t.style.opacity=on?'1':'0.5';
+    t.textContent=(on?'✓ ':'') +h;
+    t.onclick=()=>{
+      if(activeHeaders.includes(h)) activeHeaders=activeHeaders.filter(x=>x!==h);
+      else activeHeaders=dataHeaders.filter(dh=>dh===h||activeHeaders.includes(dh)); // keep template order
+      renderColSelector(); renderPreview();
+    };
+    wrap.appendChild(t);
+  });
+}
+
+function renderPreview(){
+  const vis=activeHeaders;
+  const idx=vis.map(h=>tplHeaders.indexOf(h));
+  let html=`<table class="preview-table"><thead><tr>${vis.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`;
+  finalRows.slice(0,5).forEach(r=>{html+=`<tr>${idx.map(i=>`<td title="${r[i]||''}">${r[i]||''}</td>`).join('')}</tr>`;});
+  html+=`</tbody></table>`;
+  $('preview-wrap').innerHTML=html;
+  const w=$('preview-warnings'); w.innerHTML='';
+  const flagged=window._flaggedRows||[];
+  if(flagged.length) w.innerHTML+=`<div class="alert alert-danger">⚠ ${flagged.length} row${flagged.length>1?'s':''} flagged — invalid Item ID (not 6 digits). These rows are excluded from the download.</div>`;
+  if(excludedRows.length) w.innerHTML+=`<div class="alert alert-danger">⚠ ${excludedRows.length} row${excludedRows.length>1?'s':''} excluded — missing Item ID</div>`;
+  w.innerHTML+=`<div class="alert alert-info">${finalRows.length} rows ready · ${activeHeaders.length} of ${dataHeaders.length} columns selected (${tplHeaders.length} in template)</div>`;
+}
+
+function renderExcluded(){
+  const flagged=window._flaggedRows||[];
+  const hasFlagged=flagged.length>0;
+  const hasExcluded=excludedRows.length>0;
+  if(!hasFlagged&&!hasExcluded)return;
+  $('excluded-section').style.display='block';
+  let html='';
+  if(hasFlagged){
+    html+=`<div class="sec-lbl" style="margin-bottom:6px;color:var(--red)">Flagged — invalid Item ID (not 6 digits)</div>`;
+    html+=flagged.map(r=>`<div style="margin-bottom:4px">Row ${r.n}: <strong>${r.id}</strong> — ${r.reason} &nbsp;|&nbsp; ${r.p}</div>`).join('');
+  }
+  if(hasExcluded){
+    html+=`<div class="sec-lbl" style="margin-top:12px;margin-bottom:6px">Excluded — missing Item ID</div>`;
+    html+=excludedRows.map(r=>`Row ${r.n}: ${r.p}`).join('<br>');
+  }
+  $('excluded-list').innerHTML=html;
+}
+
+function generateCSV(){
+  const idxs=activeHeaders.map(h=>tplHeaders.indexOf(h));
+  const lines=[activeHeaders.map(h=>'"'+h.replace(/"/g,'""')+'"').join(',')];
+  finalRows.forEach(r=>{lines.push(idxs.map(i=>'"'+String(r[i]||'').replace(/"/g,'""')+'"').join(','));});
+  return lines.join('\r\n');
+}
+
+const INV_HEADERS=['Item ID','Quantity','Source ID','Source Type','Adjustment type','Reason'];
+let invMode='initial'; // 'initial' or 'delta'
+let rcBalanceMap={}; // item_id -> current QOH from RC report
+
+function setInvMode(mode, el){
+  invMode=mode;
+  document.querySelectorAll('#mode-initial,#mode-delta').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  if(mode==='delta') $('rc-upload-section').style.display='';
+  else { $('rc-upload-section').style.display='none'; renderInvPreview(); }
+}
+
+async function handleRC(input){
+  const file=input.files[0]; if(!file)return;
+  const ext=file.name.split('.').pop().toLowerCase();
+  try{
+    let rows=[];
+    if(ext==='xlsx'||ext==='xls'){
+      const buf=await file.arrayBuffer();
+      const wb=XLSX.read(new Uint8Array(buf),{type:'array',raw:true});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      const hdrs=data[0].map(h=>String(h||'').trim());
+      const iIdx=hdrs.indexOf('Item ID'); const qIdx=hdrs.indexOf('Current QOH');
+      if(iIdx<0||qIdx<0){$('rc-area').innerHTML=`<div class="file-err">❌ Could not find "Item ID" or "Current QOH" columns</div>`;return;}
+      rows=data.slice(1).map(r=>({id:String(r[iIdx]||'').trim(),qty:parseFloat(r[qIdx])||0}));
+    } else {
+      const text=await file.text();
+      const lines=text.split(/\r?\n/).filter(l=>l.trim());
+      const hdrs=lines[0].split(',').map(h=>h.replace(/"/g,'').trim());
+      const iIdx=hdrs.indexOf('Item ID'); const qIdx=hdrs.indexOf('Current QOH');
+      if(iIdx<0||qIdx<0){$('rc-area').innerHTML=`<div class="file-err">❌ Could not find required columns</div>`;return;}
+      rows=lines.slice(1).map(l=>{const p=l.split(',');return{id:(p[iIdx]||'').replace(/"/g,'').trim(),qty:parseFloat((p[qIdx]||'').replace(/"/g,''))||0};});
+    }
+    // Build map (sum qty if item appears multiple times due to multiple locations)
+    rcBalanceMap={};
+    rows.forEach(r=>{if(r.id)rcBalanceMap[r.id]=(rcBalanceMap[r.id]||0)+r.qty;});
+    const count=Object.keys(rcBalanceMap).length;
+    $('rc-area').innerHTML=`<div class="file-ok"><div class="file-ok-icon">✅</div><div><div class="file-ok-name">${file.name}</div><div class="file-ok-meta">${count} items loaded from RC balance report</div></div></div>`;
+    $('rc-summary').style.display='block';
+    renderInvPreview();
+  }catch(e){$('rc-area').innerHTML=`<div class="file-err">❌ Error: ${e.message}</div>`;}
+}
+
+function calcInvRows(){
+  // Returns {rows:[{itemId,qty}], skipped:[], flagged:[{itemId,pgaQty,rcQty,delta}]}
+  const rows=[], skipped=[], flagged=[];
+  inventoryRows.forEach(r=>{
+    if(invMode==='initial'){rows.push(r);}
+    else {
+      if(rcBalanceMap.hasOwnProperty(r.itemId)){
+        const rc=rcBalanceMap[r.itemId];
+        const delta=r.qty-rc;
+        if(delta>0) rows.push({itemId:r.itemId,qty:delta});
+        else if(delta<0) flagged.push({itemId:r.itemId,pgaQty:r.qty,rcQty:rc,delta});
+        else skipped.push(r.itemId);
+      } else {
+        // New item not in RC — include full qty
+        rows.push(r);
+      }
+    }
+  });
+  return{rows,skipped,flagged};
+}
+
+function getSourceId(){
+  const inp=$('source-id-input');
+  return inp?inp.value.trim():'';
+}
+
+function generateInventoryCSV(){
+  const sourceId=getSourceId();
+  const {rows}=calcInvRows();
+  const lines=[INV_HEADERS.map(h=>'"'+h+'"').join(',')];
+  rows.forEach(r=>{
+    lines.push(['"'+r.itemId+'"','"'+r.qty+'"','"'+sourceId+'"','"s"','"Final"','"Closing Quantity"'].join(','));
+  });
+  return lines.join('\r\n');
+}
+
+function renderInvPreview(){
+  const wrap=$('inv-preview-wrap'); if(!wrap)return;
+  const sourceId=getSourceId();
+  const n6el=$('n6'); if(n6el){ if(sourceId) n6el.classList.add('done'); else n6el.classList.remove('done'); }
+
+  if(invMode==='delta'&&!Object.keys(rcBalanceMap).length){
+    wrap.innerHTML=`<div class="alert alert-info">Upload your retailcloud balance report above to calculate deltas</div>`;
+    $('inv-flags').style.display='none'; return;
+  }
+
+  const{rows,skipped,flagged}=calcInvRows();
+
+  let html=`<table class="preview-table"><thead><tr>${INV_HEADERS.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`;
+  rows.slice(0,5).forEach(r=>{
+    html+=`<tr><td>${r.itemId}</td><td>${r.qty}</td><td>${sourceId||'<span style="color:var(--red)">required</span>'}</td><td>s</td><td>Final</td><td>Closing Quantity</td></tr>`;
+  });
+  html+=`</tbody></table>`;
+  wrap.innerHTML=html;
+
+  // Summary + flags
+  const flags=$('inv-flags');
+  let flagHtml='';
+  if(invMode==='delta'){
+    flagHtml+=`<div class="alert alert-info" style="margin-bottom:8px;">
+      ✅ ${rows.length} rows to import (delta > 0)
+      &nbsp;·&nbsp; ⏭ ${skipped.length} skipped (no change)
+      &nbsp;·&nbsp; ⚠ ${flagged.length} flagged (RC has more than PGA)
+    </div>`;
+  }
+  if(flagged.length){
+    flagHtml+=`<div class="sec-lbl" style="color:var(--red);margin-bottom:6px;">Flagged — RC qty exceeds PGA qty (review before importing)</div>`;
+    flagHtml+=`<div style="font-size:11px;font-family:monospace;max-height:120px;overflow-y:auto;line-height:1.8;">`;
+    flagged.forEach(f=>{ flagHtml+=`Item ${f.itemId}: PGA=${f.pgaQty} · RC=${f.rcQty} · Delta=${f.delta}<br>`; });
+    flagHtml+=`</div>`;
+  }
+  if(flagHtml){flags.style.display='block';flags.innerHTML=flagHtml;}
+  else flags.style.display='none';
+}
+
+function getInvFileName(){
+  const inp=$('inv-filename-input');
+  return (inp&&inp.value.trim())?inp.value.trim().replace(/[^a-zA-Z0-9_\-]/g,'_'):'retailcloud_inventory_adjustment';
+}
+
+function downloadInventoryCSV(){
+  const sourceId=getSourceId();
+  if(!sourceId){showToast('Please enter a Source ID (store ID) before downloading');$('source-id-input').focus();return;}
+  if(invMode==='delta'&&!Object.keys(rcBalanceMap).length){showToast('Please upload the RC balance report first');return;}
+  const csv=generateInventoryCSV();
+  triggerDownload(csv,getInvFileName());
+}
+
+function renderVendorPreview(){
+  const wrap=$('vendor-preview-wrap'); if(!wrap)return;
+  const vendors=window._vendorRows||[];
+  let html=`<table class="preview-table"><thead><tr><th>Vendor Code</th><th>Vendor Name</th></tr></thead><tbody>`;
+  vendors.forEach(v=>{html+=`<tr><td>${v}</td><td>${v}</td></tr>`;});
+  html+=`</tbody></table>`;
+  wrap.innerHTML=html;
+}
+
+function generateVendorCSV(){
+  const vendors=window._vendorRows||[];
+  const lines=['"Vendor Code","Vendor Name"'];
+  vendors.forEach(v=>{lines.push('"'+v.replace(/"/g,'""')+'","'+v.replace(/"/g,'""')+'"');});
+  return lines.join('\r\n');
+}
+
+function getVendorFileName(){
+  const inp=$('vendor-filename-input');
+  return (inp&&inp.value.trim())?inp.value.trim().replace(/[^a-zA-Z0-9_\-]/g,'_'):'retailcloud_vendors';
+}
+
+function downloadVendorCSV(){
+  const csv=generateVendorCSV();
+  const name=getVendorFileName();
+  triggerDownload(csv,name);
+}
+
+function triggerDownload(csv,name){
+  if(isMobile()){showExportOverlay(csv,name);return;}
+  try{
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=name+'.csv'; a.style.display='none';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},500);
+  }catch(e){showExportOverlay(csv,name);}
+}
+
+function getFileName(){
+  const inp=$('filename-input');
+  return (inp&&inp.value.trim())?inp.value.trim().replace(/[^a-zA-Z0-9_\-]/g,'_'):'retailcloud_transformed';
+}
+
+function isMobile(){
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+function downloadCSV(){
+  const csv=generateCSV();
+  const name=getFileName();
+
+  if(isMobile()){
+    // Mobile: show overlay with Share + Copy
+    showExportOverlay(csv, name);
+  } else {
+    // Desktop: direct Blob download
+    try{
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;
+      a.download=name+'.csv';
+      a.style.display='none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},500);
+    }catch(e){
+      // Fallback for sandboxed environments
+      showExportOverlay(csv, name);
+    }
+  }
+}
+
+function showExportOverlay(csv, name){
+  const existing=document.getElementById('export-overlay');
+  if(existing)existing.remove();
+
+  const overlay=document.createElement('div');
+  overlay.id='export-overlay';
+  overlay.style.cssText='position:fixed;inset:0;background:#fff;z-index:9999;display:flex;flex-direction:column;overflow:hidden;';
+
+  overlay.innerHTML=`
+    <div style="padding:14px 16px;border-bottom:1px solid #e0dfd9;background:#fff;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;">
+      <div>
+        <div style="font-size:15px;font-weight:700;">${name}.csv</div>
+        <div style="font-size:12px;color:#999;margin-top:2px;">${finalRows.length} rows ready</div>
+      </div>
+      <button id="close-overlay" style="font-size:14px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#f5f5f3;min-height:40px;cursor:pointer;">✕ Close</button>
+    </div>
+    <div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;">
+      <textarea id="csv-ta" readonly style="width:100%;height:100%;min-height:300px;font-family:monospace;font-size:11px;padding:12px;border:none;outline:none;resize:none;color:#1a1a18;background:#fafaf8;display:block;"></textarea>
+    </div>
+    <div style="padding:12px 16px;border-top:1px solid #e0dfd9;background:#fff;flex-shrink:0;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <button id="btn-share" style="font-size:14px;font-weight:600;padding:14px 8px;border-radius:10px;border:none;background:#0c5fb5;color:#fff;min-height:52px;cursor:pointer;">↗ Share / Save</button>
+        <button id="btn-copy" style="font-size:14px;font-weight:600;padding:14px 8px;border-radius:10px;border:1.5px solid #ccc;background:#fff;color:#1a1a18;min-height:52px;cursor:pointer;">📋 Copy all</button>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:#999;text-align:center;">Copy → paste into Google Sheets · or Share → save to Drive / Files</div>
+    </div>`;
+
+  document.body.appendChild(overlay);
+  document.getElementById('csv-ta').value = csv;
+  document.getElementById('close-overlay').onclick = ()=>overlay.remove();
+
+  document.getElementById('btn-copy').onclick = async ()=>{
+    const ta=document.getElementById('csv-ta');
+    ta.select(); ta.setSelectionRange(0,99999);
+    let ok=false;
+    try{ await navigator.clipboard.writeText(ta.value); ok=true; }catch(e){}
+    if(!ok){ try{ document.execCommand('copy'); ok=true; }catch(e){} }
+    showToast(ok?'Copied! Paste into Google Sheets or save as .csv':'Select all text and copy manually');
+  };
+
+  document.getElementById('btn-share').onclick = async ()=>{
+    const ta=document.getElementById('csv-ta');
+    const csv2=ta.value;
+    if(navigator.share){
+      try{
+        const file=new File([csv2],name+'.csv',{type:'text/csv'});
+        if(navigator.canShare&&navigator.canShare({files:[file]})){
+          await navigator.share({files:[file],title:name+'.csv'});
+          return;
+        }
+      }catch(e){ if(e.name!=='AbortError') console.log(e); }
+      try{ await navigator.share({title:name+'.csv',text:csv2}); return; }catch(e){}
+    }
+    // data URI fallback
+    const a=document.createElement('a');
+    a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv2);
+    a.download=name+'.csv';
+    a.click();
+  };
+}
+
+function showToast(msg){
+  const old=document.getElementById('toast-msg');
+  if(old)old.remove();
+  const t=document.createElement('div');
+  t.id='toast-msg';
+  t.textContent=msg;
+  t.style.cssText='position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#1a1a18;color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;z-index:99999;max-width:88vw;text-align:center;line-height:1.4;box-shadow:0 4px 20px rgba(0,0,0,0.3);';
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),4000);
+}
+</script>
+</body>
+</html>
